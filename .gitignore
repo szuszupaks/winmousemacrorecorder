@@ -1,0 +1,14 @@
+# Munkajegyzetek és helyi beállítások (nem nyilvánosak)
+MEMORY.md
+ERRORS.md
+CLAUDE.md
+.wolf/
+.claude/
+# Fordítási kimenet
+dist/
+bin/
+obj/
+*.exe
+*.log
+.DS_Store
+._*
