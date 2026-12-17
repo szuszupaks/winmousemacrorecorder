@@ -36,13 +36,16 @@ namespace WinMacro
         double playTotalMs; // < 0: endless (repeat 0)
         DateTime schedStart;
         DataGridViewRow runningRow, blockedRow;
+        float dpi = 1f;
+        int S(int px) => (int)Math.Round(px * dpi);
 
         public MainForm()
         {
             Text = "WinMacro – makró felvevő";
             ClientSize = new Size(840, 460);
-            MinimumSize = new Size(600, 360);
             Font = new Font("Segoe UI", 9f);
+            using (var g = CreateGraphics()) dpi = g.DpiX / 96f; // the process is DPI-aware: fixed pixel sizes must scale
+            MinimumSize = new Size(S(600), S(360));
             BuildUi();
             LoadSettings();
 
@@ -84,7 +87,7 @@ namespace WinMacro
 
         void BuildUi()
         {
-            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(6), WrapContents = false };
+            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = S(40), Padding = new Padding(6), WrapContents = false };
             btnRec = Btn("● Felvétel (F8)", (s, e) => ToggleRecord(true));
             btnPlay = Btn("▶ Lejátszás (F9)", (s, e) => PlayCurrent());
             btnStop = Btn("■ Stop (F10)", (s, e) => StopAll());
@@ -93,7 +96,7 @@ namespace WinMacro
             var btnExit = Btn("Kilépés", (s, e) => Close());
             top.Controls.AddRange(new Control[] { btnRec, btnPlay, btnStop, btnOpen, btnSave, btnExit });
 
-            var opts = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(6, 2, 6, 2), WrapContents = false };
+            var opts = new FlowLayoutPanel { Dock = DockStyle.Top, Height = S(34), Padding = new Padding(6, 2, 6, 2), WrapContents = false };
             numSpeed = new NumericUpDown { Minimum = 0.1m, Maximum = 20m, DecimalPlaces = 1, Increment = 0.5m, Value = 1m, Width = 60 };
             numSpeed.ValueChanged += (s, e) => { UpdateListInfo(); UpdateUi(); };
             numRepeat = new NumericUpDown { Minimum = 0, Maximum = 100000, Value = 1, Width = 70 };
@@ -108,7 +111,7 @@ namespace WinMacro
             opts.Controls.Add(numDelay);
             opts.Controls.Add(chkRelative);
 
-            lblStatus = new Label { Dock = DockStyle.Top, Height = 24, Padding = new Padding(8, 4, 0, 0), ForeColor = Color.DarkBlue };
+            lblStatus = new Label { Dock = DockStyle.Top, Height = S(24), Padding = new Padding(8, 4, 0, 0), ForeColor = Color.DarkBlue };
 
             var box = new GroupBox { Text = "Időzítés (az indítástól számítva, pl. 1:00 = 1 óra, 1:05:30)", Dock = DockStyle.Fill, Padding = new Padding(6) };
             grid = new DataGridView
@@ -120,7 +123,9 @@ namespace WinMacro
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 BackgroundColor = SystemColors.Window,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize, // header fits its text at any DPI
             };
+            grid.RowTemplate.Height = S(22);
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Offset", HeaderText = "Mikor (ó:pp[:mm])", FillWeight = 22 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Makró", ReadOnly = true, FillWeight = 38 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Repeat", HeaderText = "Ismétlés", FillWeight = 12 });
@@ -131,7 +136,7 @@ namespace WinMacro
             grid.Columns["Len"].DisplayIndex = 3;
             grid.CellEndEdit += (s, e) => UpdateListInfo();
 
-            var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(0, 6, 0, 0), WrapContents = false };
+            var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = S(40), Padding = new Padding(0, 6, 0, 0), WrapContents = false };
             btnAdd = Btn("Hozzáadás…", (s, e) => AddItems());
             btnRemove = Btn("Törlés", (s, e) => RemoveItems());
             btnLoadList = Btn("Lista betöltése…", (s, e) => LoadList());
@@ -141,7 +146,7 @@ namespace WinMacro
             chkLoop = new CheckBox { Text = "A lista végén elölről", AutoSize = true, Margin = new Padding(10, 7, 0, 0) };
             bottom.Controls.AddRange(new Control[] { btnAdd, btnRemove, btnLoadList, btnSaveList, btnSched, chkLoop });
 
-            lblSched = new Label { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(2, 4, 0, 0), ForeColor = Color.DarkGreen };
+            lblSched = new Label { Dock = DockStyle.Bottom, Height = S(40), Padding = new Padding(2, 4, 0, 0), ForeColor = Color.DarkGreen };
 
             box.Controls.Add(grid);
             box.Controls.Add(lblSched);
