@@ -44,6 +44,7 @@ namespace WinMacro
             MinimumSize = new Size(600, 360);
             Font = new Font("Segoe UI", 9f);
             BuildUi();
+            LoadSettings();
 
             rec.IgnoreKeys.Add((int)VK_F8);
             rec.IgnoreKeys.Add((int)VK_F9);
@@ -161,6 +162,45 @@ namespace WinMacro
 
         static Label Lbl(string text) => new Label { Text = text, AutoSize = true, Margin = new Padding(8, 6, 2, 0) };
 
+        // Window size and list column widths, kept next to the exe (position is not saved).
+        static string SettingsPath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "winmacro-settings.txt");
+
+        void SaveSettings()
+        {
+            try
+            {
+                var size = WindowState == FormWindowState.Normal ? Size : RestoreBounds.Size;
+                var lines = new List<string> { $"width={size.Width}", $"height={size.Height}" };
+                foreach (DataGridViewColumn c in grid.Columns)
+                    if (c.Visible) lines.Add($"col.{c.Name}={c.FillWeight.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                File.WriteAllLines(SettingsPath, lines);
+            }
+            catch { }
+        }
+
+        void LoadSettings()
+        {
+            try
+            {
+                if (!File.Exists(SettingsPath)) return;
+                int w = Width, h = Height;
+                foreach (var line in File.ReadAllLines(SettingsPath))
+                {
+                    var p = line.Split(new[] { '=' }, 2);
+                    if (p.Length != 2) continue;
+                    if (p[0] == "width") int.TryParse(p[1], out w);
+                    else if (p[0] == "height") int.TryParse(p[1], out h);
+                    else if (p[0].StartsWith("col.") && grid.Columns.Contains(p[0].Substring(4))
+                        && float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fw) && fw > 0)
+                        grid.Columns[p[0].Substring(4)].FillWeight = fw;
+                }
+                var area = Screen.PrimaryScreen.WorkingArea;
+                Size = new Size(Math.Max(MinimumSize.Width, Math.Min(w, area.Width)),
+                                Math.Max(MinimumSize.Height, Math.Min(h, area.Height)));
+            }
+            catch { }
+        }
+
         static void Log(string line)
         {
             try
@@ -269,6 +309,7 @@ namespace WinMacro
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             closing = true;
+            SaveSettings();
             if (schedRunning) Log($"program bezárul ütemezés közben (ok: {e.CloseReason})");
             Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             StopAll();
