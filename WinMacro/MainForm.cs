@@ -17,6 +17,7 @@ namespace WinMacro
         readonly Recorder rec = new Recorder();
         readonly Player player = new Player();
         List<MacroEvent> current = new List<MacroEvent>();
+        string currentName = "(nincs)"; // for the log: file name or "új felvétel"
 
         Button btnRec, btnPlay, btnStop, btnOpen, btnSave;
         NumericUpDown numSpeed, numRepeat, numDelay;
@@ -306,6 +307,7 @@ namespace WinMacro
                     if (i >= 0) ev.RemoveRange(i, ev.Count - i);
                 }
                 current = ev;
+                currentName = "új felvétel";
                 Log($"stop({(viaButton ? "gomb" : "F8")}) {rec.Diagnostics()}");
                 ShowFromTaskbar();
             }
@@ -315,7 +317,14 @@ namespace WinMacro
         void PlayCurrent()
         {
             if (rec.Active || recPending || player.Busy || current.Count == 0) return;
-            StartPlayback(current, (int)numRepeat.Value, ok => ShowFromTaskbar());
+            int rep = (int)numRepeat.Value;
+            string name = currentName;
+            if (StartPlayback(current, rep, ok =>
+                {
+                    Log($"kézi lejátszás: {name} {(ok ? "kész" : "megszakítva")}");
+                    ShowFromTaskbar();
+                }))
+                Log($"kézi lejátszás: {name} indul ({current.Count} esemény, ismétlés {(rep == 0 ? "végtelen" : rep.ToString())}, sebesség {numSpeed.Value}x)");
         }
 
         string RecText() => $"Felvétel folyamatban… {FormatSpan(DateTime.Now - recStarted)}, {rec.Events.Count} esemény (F8 = vége)";
@@ -334,13 +343,14 @@ namespace WinMacro
             ? $"Lejátszás… {FormatSpan(DateTime.Now - playStart)} telt el, végtelen ismétlés (F10 = stop)"
             : $"Lejátszás… {FormatSpan(DateTime.Now - playStart)} / {FormatSpan(TimeSpan.FromMilliseconds(playTotalMs))}, hátra {FormatSpan(PlayLeft())} (F10 = stop)";
 
-        void StartPlayback(List<MacroEvent> events, int repeat, Action<bool> after)
+        bool StartPlayback(List<MacroEvent> events, int repeat, Action<bool> after)
         {
             playStart = DateTime.Now;
             playTotalMs = repeat == 0 || events.Count == 0 ? -1 : events[events.Count - 1].T * (double)repeat / (double)numSpeed.Value;
             bool started = player.Play(events, (double)numSpeed.Value, repeat, chkRelative.Checked, ok =>
                 BeginInvoke((Action)(() => { after?.Invoke(ok); UpdateUi(); })));
             if (started) { HideToTaskbar(); UpdateUi(); }
+            return started;
         }
 
         void StopAll()
@@ -359,7 +369,7 @@ namespace WinMacro
             using (var d = new OpenFileDialog { Filter = "WinMacro makró (*.wmr)|*.wmr|Minden fájl|*.*" })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                try { current = MacroFile.Load(d.FileName); }
+                try { current = MacroFile.Load(d.FileName); currentName = Path.GetFileNameWithoutExtension(d.FileName); }
                 catch (Exception ex) { MessageBox.Show(ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
             UpdateUi();
